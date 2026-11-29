@@ -1,4 +1,3 @@
-
 /* ==========================================
    DOM ELEMENTS
 ========================================== */
@@ -22,8 +21,18 @@ const themeBtn = document.getElementById("themeBtn");
 const matchModal = document.getElementById("matchModal");
 const openMatchBtn = document.getElementById("openMatchBtn");
 const closeMatchBtn = document.getElementById("closeMatchBtn");
+
 const jdFile = document.getElementById("jdFile");
 const fileName = document.getElementById("fileName");
+
+const uploadTab = document.getElementById("uploadTab");
+const pasteTab = document.getElementById("pasteTab");
+const uploadPanel = document.getElementById("uploadPanel");
+const pastePanel = document.getElementById("pastePanel");
+
+const jdText = document.getElementById("jdText");
+const jdCharCount = document.getElementById("jdCharCount");
+
 const matchBtn = document.getElementById("matchBtn");
 const matchResult = document.getElementById("matchResult");
 
@@ -42,6 +51,8 @@ let recognition = null;
 let isRecording = false;
 let pendingSendAfterRecording = false;
 let voiceTranscript = "";
+
+let jdInputMode = "upload";
 
 
 /* ==========================================
@@ -728,6 +739,57 @@ document.addEventListener("keydown", function (event) {
 
 
 /* ==========================================
+   JOB DESCRIPTION INPUT MODE
+========================================== */
+
+function setJDInputMode(mode) {
+    jdInputMode = mode;
+
+    const uploadActive = mode === "upload";
+
+    uploadTab.classList.toggle("active", uploadActive);
+    pasteTab.classList.toggle("active", !uploadActive);
+
+    uploadTab.setAttribute(
+        "aria-selected",
+        String(uploadActive)
+    );
+
+    pasteTab.setAttribute(
+        "aria-selected",
+        String(!uploadActive)
+    );
+
+    uploadPanel.hidden = !uploadActive;
+    pastePanel.hidden = uploadActive;
+
+    matchResult.innerHTML = "";
+}
+
+
+uploadTab.addEventListener("click", function () {
+    setJDInputMode("upload");
+});
+
+
+pasteTab.addEventListener("click", function () {
+    setJDInputMode("paste");
+});
+
+
+/* ==========================================
+   PASTED TEXT CHARACTER COUNTER
+========================================== */
+
+jdText.addEventListener("input", function () {
+    jdCharCount.textContent =
+        `${jdText.value.length.toLocaleString()} / 10,000`;
+
+    matchResult.innerHTML = "";
+});
+
+
+/* ==========================================
    SELECTED JOB DESCRIPTION FILE
 ========================================== */
 
@@ -767,22 +829,47 @@ function createResultList(title, items) {
 ========================================== */
 
 matchBtn.addEventListener("click", async function () {
+
     const file = jdFile.files[0];
+    const pastedText = jdText.value.trim();
 
-    if (!file) {
-        matchResult.textContent =
-            "Please upload a job description first.";
 
-        return;
+    // Validate selected input method.
+    if (jdInputMode === "upload") {
+
+        if (!file) {
+            matchResult.textContent =
+                "Please upload a job description first.";
+
+            return;
+        }
+
+        if (!/\.(pdf|docx|txt)$/i.test(file.name)) {
+            matchResult.textContent =
+                "Please upload a PDF, DOCX, or TXT file.";
+
+            return;
+        }
+
+    } else {
+
+        if (!pastedText) {
+            matchResult.textContent =
+                "Please paste a job description first.";
+
+            return;
+        }
+
+        if (pastedText.length > 10000) {
+            matchResult.textContent =
+                "Job description must not exceed 10,000 characters.";
+
+            return;
+        }
     }
 
-    if (!/\.(pdf|docx|txt)$/i.test(file.name)) {
-        matchResult.textContent =
-            "Please upload a PDF, DOCX, or TXT file.";
 
-        return;
-    }
-
+    // Loading state.
     matchBtn.disabled = true;
 
     matchBtn.textContent =
@@ -791,10 +878,22 @@ matchBtn.addEventListener("click", async function () {
     matchResult.textContent =
         "Comparing job requirements with candidate experience...";
 
+
     try {
+
         const body = new FormData();
 
-        body.append("file", file);
+
+        // Send either file or pasted text.
+        if (jdInputMode === "upload") {
+
+            body.append("file", file);
+
+        } else {
+
+            body.append("jd_text", pastedText);
+        }
+
 
         const response = await fetch(
             `${API_URL}/api/match`,
@@ -804,24 +903,32 @@ matchBtn.addEventListener("click", async function () {
             }
         );
 
+
         let data;
 
         try {
+
             data = await response.json();
 
         } catch (_) {
+
             throw new Error(
                 "The server returned an invalid response."
             );
         }
 
+
         if (!response.ok) {
+
             throw new Error(
                 data.detail || "Matching failed"
             );
         }
 
+
+        // Display matching results.
         matchResult.innerHTML = `
+
             <div class="score">
                 ${escapeHTML(data.match_percentage)}% alignment
             </div>
@@ -831,6 +938,7 @@ matchBtn.addEventListener("click", async function () {
             </p>
 
             <div class="result-grid">
+
                 ${createResultList(
                     "Strong matches",
                     data.strong_matches
@@ -850,6 +958,7 @@ matchBtn.addEventListener("click", async function () {
                     "Questions to verify",
                     data.questions_to_verify
                 )}
+
             </div>
 
             <p>
@@ -860,18 +969,23 @@ matchBtn.addEventListener("click", async function () {
             <small>
                 AI-generated estimate, not a hiring decision.
             </small>
+
         `;
 
+
     } catch (error) {
+
         matchResult.textContent =
             `Unable to analyse: ${error.message}`;
 
     } finally {
+
         matchBtn.disabled = false;
 
         matchBtn.innerHTML =
             'Analyse job match <span>→</span>';
     }
+
 });
 
 

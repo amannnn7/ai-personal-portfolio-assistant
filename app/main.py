@@ -8,7 +8,7 @@ from functools import lru_cache
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -50,6 +50,7 @@ MAX_MESSAGE_CHARS = 6000
 MAX_HISTORY_MESSAGES = 8
 MAX_HISTORY_CHARS = 4000
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_JD_TEXT_CHARS = 10000
 
 
 # ============================================================
@@ -569,8 +570,29 @@ def extract_json_object(text: str) -> dict[str, Any]:
 
 
 @app.post("/api/match")
-async def match_job_description(file: UploadFile = File(...)):
-    jd_text = await extract_document(file)
+async def match_job_description(
+    file: UploadFile | None = File(default=None),
+    jd_text: str | None = Form(default=None)
+):
+    has_file = file is not None and bool(file.filename)
+    has_text = jd_text is not None and bool(jd_text.strip())
+
+    if has_file == has_text:
+        raise HTTPException(
+            status_code=400,
+            detail="Please provide either a job description file or pasted text."
+        )
+
+    if has_file:
+        jd_text = await extract_document(file)
+    else:
+        jd_text = jd_text.strip()
+
+        if len(jd_text) > MAX_JD_TEXT_CHARS:
+            raise HTTPException(
+                status_code=413,
+                detail="Job description must not exceed 10,000 characters."
+            )
 
     prompt = f"""
 Assess the candidate against this job description using
