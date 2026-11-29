@@ -1,0 +1,136 @@
+{
+  "project_name": "VM and Storage Data Pipeline - Historical Analytics",
+  "category": "Data Engineering and ML-Ready Data Preparation",
+  "overview": "A Python and PostgreSQL data pipeline design that combines daily VM reports, Pure Storage connection reports, array capacity reports, and reference workbooks into structured VM-to-LUN-to-array data and historical analytics.",
+  "problem_statement": "Operational information was spread across multiple Excel reports. The goal was to standardize, combine, validate, and aggregate the information for reporting and future machine learning analysis.",
+  "technologies": [
+    "Python",
+    "Pandas",
+    "OpenPyXL",
+    "PostgreSQL",
+    "psycopg2",
+    "SQL",
+    "Excel",
+    "DataGrip"
+  ],
+  "input_sources": [
+    {
+      "name": "Daily VM report",
+      "fields": [
+        "VM name",
+        "Tags",
+        "Datastore",
+        "Capacity",
+        "LUN Hostgroup",
+        "LUN count"
+      ]
+    },
+    {
+      "name": "Pure Connection report",
+      "fields": [
+        "LUN serial",
+        "Array",
+        "Volume",
+        "DRR",
+        "LUN capacity"
+      ]
+    },
+    {
+      "name": "Array Capacity report",
+      "fields": [
+        "Array capacity",
+        "Used capacity",
+        "Provisioned capacity",
+        "Snapshots",
+        "DRR"
+      ]
+    },
+    {
+      "name": "Tagarraygroups reference workbook",
+      "fields": [
+        "VM tag categories",
+        "Keyword priorities",
+        "Array Group",
+        "SubGroup mappings"
+      ]
+    }
+  ],
+  "processing_workflow": [
+    "Discover same-date report files.",
+    "Read relevant Excel worksheets.",
+    "Standardize column names and whitespace.",
+    "Normalize numeric fields.",
+    "Apply VM and LUN-count filtering rules.",
+    "Split multiple LUN values.",
+    "Normalize join keys using the last eight characters of Hostgroup and LUN serial where applicable.",
+    "Join VM and Pure connection information while preserving unmatched records.",
+    "Detect duplicate keys and possible collisions.",
+    "Classify records using exact tag master mappings first.",
+    "Apply prioritized VM-name keyword fallback when exact tag mapping is unavailable.",
+    "Use OTHERS when no category matches.",
+    "Map Array Group and SubGroup.",
+    "Generate VM-LUN-Array detail.",
+    "Aggregate unique VMs by date and array."
+  ],
+  "classification_categories": [
+    "DBAAS",
+    "PAAS",
+    "IAAS",
+    "APP",
+    "OTHERS"
+  ],
+  "aggregation_logic": {
+    "grain": "Date and Array",
+    "vm_count": "Unique VM count within each array and date.",
+    "multiple_arrays": "A VM connected to multiple arrays is counted once in each relevant array.",
+    "drr": "Maintained at array/date grain."
+  },
+  "database_tables": [
+    "vm_raw",
+    "pure_raw",
+    "array_raw",
+    "vm_tag_master",
+    "vm_keyword_master",
+    "array_master",
+    "processed_raw_data",
+    "array_daily_metrics",
+    "array_vm_features",
+    "report_load_history"
+  ],
+  "intended_architecture": "OneDrive report drop to Linux ETL VM running Python, Pandas, OpenPyXL, and psycopg2, then PostgreSQL. DataGrip was used for database inspection.",
+  "planned_modules": [
+    "schema.sql",
+    "verify_sql.sql",
+    "daily_pipeline.py",
+    "master_loader.py",
+    "db.py",
+    "config.py",
+    ".env"
+  ],
+  "challenges": [
+    {
+      "challenge": "SQLAlchemy wheel installation through Artifactory returned HTTP 403.",
+      "solution": "Used psycopg2 directly for PostgreSQL connectivity in the described setup."
+    },
+    {
+      "challenge": "Join-key mismatches and duplicates could create incorrect records.",
+      "solution": "Normalized keys, preserved unmatched records, and added duplicate and collision diagnostics."
+    }
+  ],
+  "diagnostic_observations": {
+    "raw_vm_lun_rows": 70633,
+    "unmatched_vm_lun_rows": 21490,
+    "unique_unmatched_vms": 10161,
+    "note": "These counts relate to a specific diagnostic dataset, not current production totals."
+  },
+  "testing": [
+    "Review of Raw_Data and Aggregated_Data workbook outputs.",
+    "Row-count validation.",
+    "Unmatched-record analysis.",
+    "Duplicate-key checks.",
+    "Category mapping validation.",
+    "Array/date aggregation validation."
+  ],
+  "status": "Prototype transformations and workbook outputs were reviewed. Full live OneDrive ingestion, production scheduling, end-to-end database parity, monitoring, release, and deployed ML model are not confirmed.",
+  "important_interview_note": "This project is a data engineering and ML-ready data preparation pipeline. It is not a deployed machine learning prediction model."
+}

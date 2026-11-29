@@ -1,0 +1,109 @@
+{
+  "project_name": "Cohesity Automation - Backup Recheck",
+  "category": "Backup Automation",
+  "overview": "A Python-based read-only automation utility that verifies backup evidence for protected objects and determines whether further protection-job history lookup is required.",
+  "problem_statement": "Backup verification required checking object-level backup information and sometimes querying protection-job history. The goal was to reduce unnecessary API calls while retaining evidence for review.",
+  "technologies": [
+    "Python",
+    "Requests",
+    "python-dotenv",
+    "REST APIs",
+    "CSV",
+    "JSON",
+    "unittest"
+  ],
+  "workflow": [
+    "Read protected object IDs and cluster IDs from CSV.",
+    "Optionally accept a failure timestamp.",
+    "Call the Cohesity V2 API to retrieve object-level backup information.",
+    "Identify the latest exact clean successful backup.",
+    "If a clean success is within 24 hours, skip the additional job-history lookup.",
+    "If the clean success is older than 24 hours or unavailable, query V1 protection-job history.",
+    "Cache V1 results by cluster and job.",
+    "Generate CSV and JSON output with evidence and recommendations."
+  ],
+  "business_logic": {
+    "threshold": "24 hours",
+    "boundary": "Exactly 24 hours is considered within the threshold.",
+    "recent_clean_success": "Skip additional job-history lookup.",
+    "old_clean_success": "Check protection-job history.",
+    "no_clean_success": "Check protection-job history.",
+    "warning_backup": "Not considered an exact clean success."
+  },
+  "status_mapping": {
+    "active": [
+      "kRunning",
+      "kAccepted",
+      "kQueued"
+    ],
+    "success": [
+      "kSuccess"
+    ],
+    "warning": [
+      "kWarning"
+    ],
+    "failure": [
+      "kFailure",
+      "kFailed"
+    ],
+    "cancelled": [
+      "kCanceled",
+      "kCancelled"
+    ],
+    "unknown": "Unknown or malformed statuses are not assumed to be successful."
+  },
+  "technical_details": [
+    "Handles API pagination and cookies.",
+    "Detects repeated-cookie loops.",
+    "Validates API response structures.",
+    "Handles missing data and API errors.",
+    "Caches V1 responses by cluster and job.",
+    "Writes backup_recheck.csv and backup_recheck.json."
+  ],
+  "challenges_and_solutions": [
+    {
+      "challenge": "Corporate SSL certificate caused SSLCertVerificationError.",
+      "solution": "Certificate verification was disabled only during testing. Production requires the corporate CA certificate and normal TLS verification."
+    },
+    {
+      "challenge": "V2 summary endpoint returned JSON null despite HTTP 200.",
+      "solution": "Used V1 protection-job history for the required evidence."
+    },
+    {
+      "challenge": "Warning backups could be confused with clean success.",
+      "solution": "Separated warning status from exact clean-success status."
+    }
+  ],
+  "testing": [
+    "Recent clean success skips job lookup.",
+    "Exactly 24-hour boundary skips job lookup.",
+    "Old success triggers job lookup.",
+    "Old success with running job is handled.",
+    "Warning backup triggers job lookup."
+  ],
+  "test_result": "Five offline unit tests passed for the described decision scenarios.",
+  "observations": {
+    "recent_success_examples": [
+      "Approximately 13.13 hours",
+      "Approximately 11.30 hours"
+    ],
+    "warning_examples": [
+      "103 skipped files",
+      "108 skipped files"
+    ],
+    "note": "These are observations from the described test data, not general production metrics."
+  },
+  "output_files": [
+    "backup_recheck.csv",
+    "backup_recheck.json"
+  ],
+  "safety_and_scope": {
+    "operation": "Read-only verification.",
+    "does_not": [
+      "Close tickets",
+      "Modify backup jobs",
+      "Change protection policies"
+    ]
+  },
+  "status": "Prototype/team-review scope. Production rollout, scheduler, CI/CD, and quantified time savings are not confirmed."
+}

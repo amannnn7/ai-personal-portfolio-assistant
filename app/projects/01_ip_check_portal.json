@@ -1,0 +1,86 @@
+{
+  "project_name": "IP Check Portal",
+  "category": "Network Automation",
+  "overview": "A Flask-based web portal for bulk IP and hostname validation, DNS resolution, ping checks, and result export.",
+  "problem_statement": "The original Tkinter desktop application was difficult to distribute, update, and access centrally. A web-based solution made the functionality easier to access and maintain.",
+  "technologies": [
+    "Python",
+    "Flask",
+    "HTML",
+    "CSS",
+    "JavaScript",
+    "Socket",
+    "Subprocess",
+    "ThreadPoolExecutor",
+    "SheetJS"
+  ],
+  "architecture": {
+    "frontend": "HTML, CSS, and JavaScript interface.",
+    "backend": "Flask application handles input validation, DNS lookups, ping checks, and result processing.",
+    "processing": "Python networking libraries and subprocess commands perform the checks.",
+    "output": "Structured results displayed in a table with CSV export and clipboard support."
+  },
+  "features": [
+    "Bulk IP address checking",
+    "IPv4 and IPv6 validation",
+    "Reverse DNS lookup",
+    "Forward DNS lookup",
+    "Ping reachability checking",
+    "Duplicate input removal",
+    "Concurrent processing using ThreadPoolExecutor",
+    "Maximum 500 IP entries per request",
+    "CSV, TXT, XLSX, and XLS reference file matching using SheetJS",
+    "CSV result export",
+    "Clipboard copy functionality"
+  ],
+  "technical_implementation": {
+    "reverse_dns": "socket.gethostbyaddr()",
+    "forward_dns": "socket.getaddrinfo() with AF_UNSPEC",
+    "ping": "Python subprocess with operating-system-aware ping commands.",
+    "concurrency": "ThreadPoolExecutor with a controlled maximum worker count."
+  },
+  "challenges": [
+    {
+      "problem": "The desktop application was difficult to distribute.",
+      "solution": "Migrated the workflow to a Flask-based web portal."
+    },
+    {
+      "problem": "Corporate network restrictions caused public PyPI installation failures.",
+      "solution": "Used the internal Artifactory Python package index."
+    },
+    {
+      "problem": "Bulk checks could take considerable time.",
+      "solution": "Introduced concurrent processing and bounded worker counts."
+    }
+  ],
+  "deployment": {
+    "environment": "Windows VM",
+    "server": "Flask",
+    "port_example": 5000,
+    "startup": [
+      "Python virtual environment",
+      "requirements.txt",
+      "start_portal.bat",
+      "Windows Task Scheduler"
+    ],
+    "status": "Prepared for Windows VM hosting. Do not assume unrestricted production network availability."
+  },
+  "testing": [
+    "IPv4 and IPv6 validation",
+    "Invalid input handling",
+    "Duplicate removal",
+    "Forward and reverse DNS lookup",
+    "Ping success and timeout handling",
+    "Bulk processing",
+    "CSV export",
+    "Local and VM network access where permitted"
+  ],
+  "reported_results": {
+    "validation_time": "Candidate-reported reduction from approximately 30 minutes to approximately 1 minute."
+  },
+  "limitations": [
+    "Ping responses depend on network routing and firewall permissions.",
+    "DNS resolution depends on available DNS infrastructure.",
+    "The reported time reduction is not an independently audited benchmark."
+  ]
+}

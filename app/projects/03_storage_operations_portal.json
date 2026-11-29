@@ -1,0 +1,147 @@
+{
+  "project_name": "Storage Operations Portal",
+  "category": "Storage Operations Automation",
+  "overview": "A centralized React and Flask portal for discovering and executing storage operations for Pure Storage and NetApp, with shared authentication, product registration, inventory, execution history, and cached results.",
+  "problem_statement": "Storage automation scripts and product-specific applications were fragmented. Users needed a common interface to discover tools, execute operations, and review results.",
+  "technologies": [
+    "Python",
+    "Flask",
+    "React",
+    "JavaScript",
+    "Vite",
+    "SQLite",
+    "YAML",
+    "JSON",
+    "REST APIs",
+    "Pure Storage APIs",
+    "NetApp ONTAP REST APIs"
+  ],
+  "architecture": {
+    "request_flow": [
+      "React frontend",
+      "Main Flask app.py",
+      "Authentication and session layer",
+      "Product Registry and YAML catalog",
+      "Product Blueprint or generic service.py",
+      "Storage collector or vendor API",
+      "Results and execution history",
+      "React frontend"
+    ],
+    "components": [
+      {
+        "name": "app.py",
+        "responsibility": "Main Flask application handling shared authentication, product discovery, script listing, generic execution, and Blueprint registration."
+      },
+      {
+        "name": "core/product_registry.py",
+        "responsibility": "Registers configured product integrations."
+      },
+      {
+        "name": "config/product_integrations.json",
+        "responsibility": "Declares which product integrations should be registered."
+      },
+      {
+        "name": "core/catalog.py",
+        "responsibility": "Loads YAML script catalogs and normalizes script entries."
+      },
+      {
+        "name": "core/server_sessions.py",
+        "responsibility": "Manages server-side sessions stored in SQLite."
+      },
+      {
+        "name": "products/pure/integration.py",
+        "responsibility": "Handles optional Pure-specific routes and orchestration."
+      },
+      {
+        "name": "products/netapp/integration.py",
+        "responsibility": "Handles optional NetApp-specific routes and orchestration."
+      },
+      {
+        "name": "service.py",
+        "responsibility": "Provides a generic service interface using is_ready() and run(context)."
+      }
+    ],
+    "refactoring": "The application was refactored from separate product Flask servers and HTTP forwarding to one common Flask application with product Blueprints and generic service interfaces."
+  },
+  "authentication": {
+    "frontend_request": "React sends login credentials to /api/auth/login.",
+    "backend": "Flask finds the user and verifies the stored password hash.",
+    "session": "A server-side session ID is created or rotated and session data is stored in sessions.sqlite3.",
+    "browser": "The browser holds the session cookie.",
+    "audit": "Successful login is recorded in application history."
+  },
+  "pure_storage_workflow": {
+    "page": "PureSwitchPage.jsx",
+    "snapshot_endpoint": "/api/pure/pure-switch/snapshot",
+    "refresh_endpoint": "/api/pure/pure-switch/refresh",
+    "workflow": [
+      "Frontend requests the latest usable snapshot.",
+      "Backend reads the latest cached JSON snapshot.",
+      "Manual refresh triggers the collector.",
+      "Backend checks whether collection is already running.",
+      "Collector gathers array-switch relationships and port mappings.",
+      "Results are validated and saved as JSON snapshot and history."
+    ],
+    "additional_behavior": [
+      "Initial collection can start after successful login when no usable snapshot exists.",
+      "Last usable data can be retained if refresh fails.",
+      "Partial results can be retained for unreachable arrays."
+    ]
+  },
+  "netapp_workflow": {
+    "integration": "NetApp Blueprint registered in the main Flask application.",
+    "components": [
+      "webapp/routes.py",
+      "mountpath.py",
+      "resolver.py",
+      "ontap_client.py",
+      "snapshot_util.py"
+    ],
+    "operations": [
+      "Volume search",
+      "Cluster and destination resolution",
+      "Volume lookup through ONTAP REST APIs",
+      "Snapshot listing and creation",
+      "Permission checks",
+      "Audit history recording"
+    ]
+  },
+  "history_and_data": {
+    "database": "SQLite",
+    "data_types": [
+      "Users",
+      "Inventories",
+      "Automation runs and events",
+      "Audit history",
+      "Automation results"
+    ],
+    "execution_statuses": [
+      "RUNNING",
+      "SUCCESS",
+      "PARTIAL",
+      "FAILED"
+    ]
+  },
+  "challenges": [
+    {
+      "challenge": "Separate Flask applications created unnecessary complexity.",
+      "solution": "Moved product integrations into the common Flask application using Blueprints and a Product Registry."
+    },
+    {
+      "challenge": "Cookie-based session storage was not suitable for the environment.",
+      "solution": "Introduced server-side sessions stored in SQLite."
+    },
+    {
+      "challenge": "Pure collection could be triggered repeatedly.",
+      "solution": "Added a process-level check to avoid duplicate concurrent collection."
+    }
+  ],
+  "testing_and_pending": [
+    "Pure initial collection and cached result restoration require end-to-end verification.",
+    "NetApp operations should be re-tested after Blueprint registration.",
+    "Authentication and multi-user behavior require environment-level testing.",
+    "The Pure collection lock is process-local and does not guarantee cross-worker locking.",
+    "E3 deployment and production readiness require confirmation."
+  ],
+  "status": "Architecture and workflows are documented. Some environment-level verification and production deployment details remained pending."
+}
