@@ -36,7 +36,7 @@ logging.basicConfig(
 logger = logging.getLogger("portfolio_assistant")
 
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini").strip().lower()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
 FALLBACK_ENABLED = (
     os.getenv("LLM_FALLBACK_ENABLED", "true").strip().lower()
@@ -124,7 +124,10 @@ app.add_middleware(
 def get_gemini_client():
     if not GEMINI_API_KEY:
         raise RuntimeError("GEMINI_API_KEY is not configured.")
-    return genai.Client(api_key=GEMINI_API_KEY)
+    return genai.Client(
+        api_key=GEMINI_API_KEY,
+        http_options=types.HttpOptions(api_version="v1beta")
+    )
 
 
 @lru_cache(maxsize=1)
@@ -273,13 +276,21 @@ def call_groq(
         *messages
     ]
 
+    # GPT-OSS uses max_completion_tokens and its own reasoning controls.
+    # Avoid passing temperature because GPT-OSS sampling is managed by the
+    # model's reasoning configuration on this provider.
     kwargs: dict[str, Any] = {
         "model": GROQ_MODEL,
         "messages": groq_messages,
-        "temperature": temperature,
-        "max_tokens": max_tokens,
+        "max_completion_tokens": max_tokens,
         "stream": False
     }
+
+    if GROQ_MODEL.startswith("openai/gpt-oss-"):
+        kwargs["reasoning_effort"] = "low"
+        kwargs["reasoning_format"] = "hidden"
+    else:
+        kwargs["temperature"] = temperature
 
     if json_mode:
         kwargs["response_format"] = {"type": "json_object"}
@@ -336,12 +347,14 @@ def generate_with_fallback(
             return answer, provider, model_for(provider)
 
         except Exception as exc:
-            # Log provider and exception class; do not log API keys or prompts.
+            # Log bounded provider error details, never prompts or API keys.
+            error_details = str(exc).replace("\n", " ")[:1000]
             logger.warning(
-                "Provider failed: provider=%s model=%s error=%s",
+                "Provider failed: provider=%s model=%s error_type=%s details=%s",
                 provider,
                 model_for(provider),
-                type(exc).__name__
+                type(exc).__name__,
+                error_details
             )
             failures.append(f"{provider}: {type(exc).__name__}")
 
@@ -533,6 +546,11 @@ async def extract_document(upload: UploadFile) -> str:
             detail="No readable text was found in the uploaded file."
         )
 
+    logger.info(
+        "Document extracted: filename=%s characters=%s",
+        Path(name).name,
+        len(text)
+    )
     return text[:20000]
 
 
